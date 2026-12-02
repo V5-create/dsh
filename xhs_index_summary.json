@@ -1,0 +1,71 @@
+{
+ "summary": {
+  "炒股": {
+   "notes_scraped": 60,
+   "total_likes": 19639,
+   "avg_likes": 327.3,
+   "max_likes": 12629,
+   "notes_recent30d": 58,
+   "likes_recent30d": 18895
+  },
+  "基金": {
+   "notes_scraped": 60,
+   "total_likes": 4239,
+   "avg_likes": 70.7,
+   "max_likes": 433,
+   "notes_recent30d": 59,
+   "likes_recent30d": 4066
+  },
+  "黄金": {
+   "notes_scraped": 60,
+   "total_likes": 2018,
+   "avg_likes": 33.6,
+   "max_likes": 1540,
+   "notes_recent30d": 60,
+   "likes_recent30d": 2018
+  },
+  "美妆": {
+   "notes_scraped": 60,
+   "total_likes": 203641,
+   "avg_likes": 3394.0,
+   "max_likes": 87928,
+   "notes_recent30d": 15,
+   "likes_recent30d": 100782
+  },
+  "穿搭": {
+   "notes_scraped": 40,
+   "total_likes": 18497,
+   "avg_likes": 462.4,
+   "max_likes": 4043,
+   "notes_recent30d": 14,
+   "likes_recent30d": 3644
+  },
+  "旅游": {
+   "notes_scraped": 40,
+   "total_likes": 3446,
+   "avg_likes": 86.2,
+   "max_likes": 1568,
+   "notes_recent30d": 13,
+   "likes_recent30d": 142
+  },
+  "买房": {
+   "notes_scraped": 40,
+   "total_likes": 1177,
+   "avg_likes": 29.4,
+   "max_likes": 318,
+   "notes_recent30d": 8,
+   "likes_recent30d": 142
+  },
+  "存款": {
+   "notes_scraped": 60,
+   "total_likes": 15499,
+   "avg_likes": 258.3,
+   "max_likes": 5675,
+   "notes_recent30d": 37,
+   "likes_recent30d": 12951
+  }
+ },
+ "index": 18.9,
+ "fin_heat": 42572,
+ "cons_heat": 225584
+}

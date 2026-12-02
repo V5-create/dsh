@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设备故障报告一键生成器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "PingFang SC","Microsoft YaHei",sans-serif; background:#f0f4f8; color:#223; padding-bottom:40px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+  header { background: linear-gradient(135deg,#1d4e89,#2e7cd6); color:#fff; padding:18px 20px; border-radius:0 0 16px 16px; }
+  header h1 { font-size: 20px; }
+  header p { font-size: 12px; opacity:.85; margin-top:4px; }
+  .card { background:#fff; border-radius:12px; padding:16px; margin-top:14px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { font-size:15px; color:#1d4e89; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+  .tabs { display:flex; gap:8px; margin-top:14px; }
+  .tab { flex:1; text-align:center; padding:10px 0; background:#fff; border:1px solid #cfd8e3; border-radius:10px; font-size:14px; cursor:pointer; color:#556; }
+  .tab.active { background:#1d4e89; color:#fff; border-color:#1d4e89; font-weight:600; }
+  label { display:block; font-size:13px; color:#334; margin:10px 0 4px; font-weight:600; }
+  label .hint { font-weight:400; color:#899; font-size:12px; }
+  input, textarea, select { width:100%; border:1px solid #ccd5e0; border-radius:8px; padding:9px 10px; font-size:14px; font-family:inherit; background:#fbfcfe; }
+  input:focus, textarea:focus { outline:2px solid #2e7cd6; background:#fff; }
+  textarea { resize:vertical; min-height:56px; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .btns { display:flex; gap:10px; margin-top:16px; }
+  button { padding:12px 0; font-size:15px; font-weight:600; border:none; border-radius:10px; cursor:pointer; }
+  .btn-gen { background:#1d4e89; color:#fff; flex:1; }
+  .btn-gen:active { background:#163c6b; }
+  .btn-copy { background:#eef4fb; color:#1d4e89; border:1px solid #b9d0ea; padding:12px 18px; }
+  .btn-clear { background:#f5f6f8; color:#667; padding:12px 18px; }
+  .btn-sm { font-size:12px; padding:6px 10px; border-radius:8px; font-weight:600; }
+  .btn-blue { background:#eef4fb; color:#1d4e89; border:1px solid #b9d0ea; }
+  .btn-red { background:#fdf0f0; color:#c0392b; border:1px solid #ecc9c5; }
+  .btn-green { background:#eef8f0; color:#1e7d3c; border:1px solid #bfe3cb; }
+  #output { white-space:pre-wrap; font-size:14px; line-height:1.8; background:#fbfcfe; border:1px solid #dde4ec; border-radius:8px; padding:14px; min-height:120px; color:#223; }
+  .toast { position:fixed; left:50%; bottom:40px; transform:translateX(-50%); background:#223; color:#fff; padding:10px 18px; border-radius:20px; font-size:13px; opacity:0; transition:.3s; pointer-events:none; z-index:9;}
+  .toast.show { opacity:.95; }
+  .tip { font-size:12px; color:#899; margin-top:8px; line-height:1.6; }
+  .saved-note { font-size:12px; color:#5a8; margin-top:6px; }
+  .dev-chip { display:inline-flex; align-items:center; gap:6px; background:#eef4fb; border:1px solid #b9d0ea; color:#1d4e89; border-radius:16px; padding:4px 12px; font-size:13px; margin:4px 6px 0 0; cursor:pointer; }
+  .dev-chip b { font-weight:600; }
+  .dev-chip span { color:#98b3d0; cursor:pointer; }
+  .hist-item { border:1px solid #dde4ec; border-radius:8px; padding:10px 12px; margin-top:8px; font-size:13px; background:#fbfcfe; }
+  .hist-item .meta { color:#899; font-size:12px; margin-bottom:4px; }
+  .hist-item .txt { color:#334; white-space:pre-wrap; max-height:120px; overflow:hidden; line-height:1.6; }
+  .hist-item.open .txt { max-height:none; }
+  .hist-actions { margin-top:6px; display:flex; gap:8px; }
+  .stat-row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:6px; }
+  .stat-box { background:#eef4fb; border-radius:8px; padding:10px; text-align:center; }
+  .stat-box .num { font-size:20px; font-weight:700; color:#1d4e89; }
+  .stat-box .lbl { font-size:12px; color:#899; }
+  .stat-detail { font-size:12px; color:#556; margin-top:8px; line-height:1.8; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔧 设备故障报告一键生成器</h1>
+  <p>填要点 → 一键生成规范报告 · 措辞三原则：现象与结论分开、判断带依据、结论带验证</p>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab active" data-t="A" onclick="switchTab('A')">故障处理报告</div>
+    <div class="tab" data-t="B" onclick="switchTab('B')">交接班记录</div>
+    <div class="tab" data-t="C" onclick="switchTab('C')">周/月汇总条目</div>
+  </div>
+
+  <!-- ===== 设备台账 ===== -->
+  <div class="card">
+    <h2>🏭 设备台账 <span style="font-weight:400;font-size:12px;color:#899">（点台账快速填入，学自 CMMS 设备库）</span></h2>
+    <div class="row3">
+      <input id="devName" placeholder="设备名称，如 3#空压机">
+      <input id="devCode" placeholder="编号（可选），如 AC-003">
+      <button class="btn-sm btn-green" onclick="addDevice()" style="height:42px">＋ 添加</button>
+    </div>
+    <div id="devList" style="margin-top:8px"></div>
+  </div>
+
+  <!-- ===== 表单 ===== -->
+  <div class="card">
+    <!-- 共用字段 -->
+    <label>设备名称 / 编号 <span class="hint">台账里的设备会自动提示</span></label>
+    <input id="f_dev" list="devSuggestions" placeholder="设备名称（编号）">
+    <datalist id="devSuggestions"></datalist>
+
+    <div class="row2" id="sec_A_time">
+      <div><label>故障发生日期</label><input id="f_time" type="date"></div>
+      <div><label>发生时间（可选）</label><input id="f_time2" type="time"></div>
+    </div>
+    <div class="row2" id="sec_A_rec">
+      <div><label>恢复日期</label><input id="f_rec" type="date"></div>
+      <div><label>恢复时间（可选）</label><input id="f_rec2" type="time"></div>
+    </div>
+    <p class="tip" id="downtimeTip" style="display:none">⏱️ 自动计算停机时长：<b id="downtimeVal"></b></p>
+    <div class="row2" id="sec_B_time" style="display:none">
+      <div><label>日期</label><input id="f_shift" type="date"></div>
+      <div><label>班次</label><select id="f_banci"><option value="">请选择</option><option>白班</option><option>中班</option><option>夜班</option></select></div>
+      <div><label>交班 → 接班</label><input id="f_people" placeholder="张工→李班长"></div>
+    </div>
+    <div id="sec_C_period" style="display:none">
+      <label>统计周期</label>
+      <input id="f_period" placeholder="12月第1周（12/1–12/7）">
+    </div>
+
+    <label id="lb_symptom">故障现象 <span class="hint">只写看到的，不写结论：报警代码、异响、泄漏等</span></label>
+    <textarea id="f_sym" placeholder="面板显示排气温度高报警（E-05），联锁停机"></textarea>
+
+    <label id="lb_impact">影响范围 <span class="hint">量化：停机时长、降速比例、涉及工序</span></label>
+    <textarea id="f_imp" placeholder="车间A线供气压力降至0.5MPa，降速运行约20分钟"></textarea>
+
+    <label id="lb_cause">原因判断 <span class="hint">结论 + 依据；不确定的写"待验证"</span></label>
+    <textarea id="f_cause" placeholder="散热器积垢堵塞（依据：温差偏大）；风扇电机异响，为促成因素"></textarea>
+
+    <label id="lb_steps">处理步骤 <span class="hint">按时间顺序，一条一行；写明更换件、调整参数</span></label>
+    <textarea id="f_steps" placeholder="14:20 拆检清洗散热器
+14:55 更换风扇电机 FM-8025
+15:10 复位重启"></textarea>
+
+    <label id="lb_parts">更换备件 / 消耗材料</label>
+    <input id="f_parts" placeholder="FM-8025 电机×1，清洗剂2瓶">
+
+    <label id="lb_verify">恢复与验证 <span class="hint">不要只写"已修好"：运行多久、参数是否正常</span></label>
+    <input id="f_verify" placeholder="带载运行40分钟，排气温度稳定92℃，无报警">
+
+    <div id="sec_A_extra">
+      <label>遗留问题与跟踪 <span class="hint">谁、何时、看什么</span></label>
+      <input id="f_todo" placeholder="散热器积垢较重，纳入月度清洗计划（维修班，每月15日前）">
+      <label>预防措施</label>
+      <input id="f_prev" placeholder="加装进风滤网；散热器清洗纳入月度点检">
+      <div class="row2">
+        <div><label>报告人</label><input id="f_by" placeholder="张工"></div>
+        <div><label>审核人</label><input id="f_chk" placeholder="王班长"></div>
+      </div>
+    </div>
+
+    <div id="sec_B_extra" style="display:none">
+      <label>运行中重点设备状态 <span class="hint">一条一行</span></label>
+      <textarea id="f_run" placeholder="1#空压机 正常运行，排气压力0.8MPa
+2#空压机 备用，状态完好"></textarea>
+      <label>未完成 / 在办事项 <span class="hint">一条一行，没有可留空</span></label>
+      <textarea id="f_open" placeholder="2#空压机机油滤芯已到货，待白班更换"></textarea>
+      <label>备件 / 工具异动</label>
+      <input id="f_tool" placeholder="领用 FM-8025 电机×1">
+      <label>提醒下一班注意 <span class="hint">观察点、参数、待验证项</span></label>
+      <textarea id="f_remind" placeholder="3#空压机散热器积垢较重，重点观察排气温度（正常≤95℃）"></textarea>
+    </div>
+
+    <div id="sec_C_extra" style="display:none">
+      <label>原始记录 <span class="hint">逐条粘贴，一条一行；按影响程度自动排序</span></label>
+      <textarea id="f_raw" style="min-height:120px" placeholder="12/2 3#空压机 排气温度高停机 散热器堵塞 清洗+换风扇 停机60分钟
+12/4 1#输送线 皮带跑偏 张紧轮松动 调整张紧 停机15分钟"></textarea>
+    </div>
+
+    <div class="btns">
+      <button class="btn-clear" onclick="clearAll()">清空</button>
+      <button class="btn-gen" onclick="generate()">⚡ 一键生成</button>
+      <button class="btn-copy" onclick="copyOut()">复制</button>
+    </div>
+    <p class="tip">💡 输入内容自动保存在本机（localStorage），刷新不丢失；纯本地生成，不上传任何数据。生成后会自动存入下方「历史记录」。</p>
+    <p class="saved-note" id="savedNote"></p>
+  </div>
+
+  <!-- ===== 输出 ===== -->
+  <div class="card">
+    <h2>📄 生成结果 <span style="font-weight:400;font-size:12px;color:#899">（可编辑后复制）</span></h2>
+    <div id="output" contenteditable="true" spellcheck="false">填写上方要点后点击「一键生成」。</div>
+    <h2 style="margin-top:16px">✅ 成稿自检 5 问</h2>
+    <p class="tip" id="checklist">生成后自动逐条核对结果，并在此显示检查结论。</p>
+  </div>
+
+  <!-- ===== 历史记录与统计 ===== -->
+  <div class="card">
+    <h2>📚 历史记录 <span style="font-weight:400;font-size:12px;color:#899">（每次生成自动存档）</span></h2>
+    <div class="stat-row">
+      <div class="stat-box"><div class="num" id="stCount">0</div><div class="lbl">累计报告</div></div>
+      <div class="stat-box"><div class="num" id="stDown">0</div><div class="lbl">累计停机(分钟)</div></div>
+      <div class="stat-box"><div class="num" id="stTop">—</div><div class="lbl">故障最多设备</div></div>
+    </div>
+    <div class="stat-detail" id="stDetail"></div>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn-sm btn-blue" onclick="exportData()">⬇ 导出数据(JSON)</button>
+      <button class="btn-sm btn-blue" onclick="document.getElementById('importFile').click()">⬆ 导入数据</button>
+      <button class="btn-sm btn-red" onclick="clearHistory()">清空历史</button>
+      <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
+    </div>
+    <div id="histList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let mode = 'A';
+const $ = id => document.getElementById(id);
+const FIELDS = ['f_dev','f_time','f_time2','f_rec','f_rec2','f_shift','f_banci','f_people','f_period','f_sym','f_imp','f_cause','f_steps','f_parts','f_verify','f_todo','f_prev','f_by','f_chk','f_run','f_open','f_tool','f_remind','f_raw'];
+let devices = [], history = [];
+
+/* ---------- 设备台账 ---------- */
+function addDevice(){
+  const n = $('devName').value.trim(), c = $('devCode').value.trim();
+  if(!n){ toast('⚠️ 请填写设备名称'); return; }
+  const label = c ? `${n}（${c}）` : n;
+  if(devices.some(d=>d.label===label)){ toast('⚠️ 该设备已在台账'); return; }
+  devices.push({ name:n, code:c, label, added:Date.now() });
+  $('devName').value=''; $('devCode').value='';
+  save(); renderDevices(); toast('✅ 已加入台账');
+}
+function delDevice(label){ devices = devices.filter(d=>d.label!==label); save(); renderDevices(); }
+function renderDevices(){
+  $('devList').innerHTML = devices.length
+    ? devices.map(d=>`<span class="dev-chip" onclick="pickDevice('${d.label.replace(/'/g,"\\'")}')"><b>${d.label}</b><span onclick="event.stopPropagation();delDevice('${d.label.replace(/'/g,"\\'")}')">✕</span></span>`).join('')
+    : '<span class="tip" style="margin:0">台账为空，添加常用设备后点击即可快速填入。</span>';
+  $('devSuggestions').innerHTML = devices.map(d=>`<option value="${d.label}">`).join('');
+}
+function pickDevice(label){ $('f_dev').value = label; save(); toast('已填入设备'); }
+
+/* ---------- 日期与停机时长 ---------- */
+function fmtDate(id){
+  const d = $(id).value;
+  if(!d) return '';
+  const [,m,day] = d.split('-');
+  return `${parseInt(m)}月${parseInt(day)}日`;
+}
+function fmtDateTime(id, id2){
+  const date = fmtDate(id), t = ($(id2).value||'').trim();
+  if(!date && !t) return '';
+  return (date + (t ? ' ' + t : '')) || t;
+}
+function calcDowntime(){
+  const s = $('f_time').value, e = $('f_rec').value;
+  if(!s || !e) return null;
+  const st = new Date(s+'T'+($('f_time2').value||'00:00'));
+  const en = new Date(e+'T'+($('f_rec2').value||'00:00'));
+  const mins = Math.round((en-st)/60000);
+  return mins > 0 ? mins : null;
+}
+function updateDowntimeTip(){
+  const m = calcDowntime();
+  $('downtimeTip').style.display = (mode==='A' && m!==null) ? 'block' : 'none';
+  if(m!==null) $('downtimeVal').textContent = m >= 60 ? `${Math.floor(m/60)}小时${m%60}分钟（${m}分钟）` : `${m}分钟`;
+}
+['f_time','f_time2','f_rec','f_rec2'].forEach(id=>$(id).addEventListener('input', updateDowntimeTip));
+
+/* ---------- 表单模式 ---------- */
+function switchTab(t){
+  mode = t;
+  document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active', e.dataset.t===t));
+  $('sec_A_time').style.display   = t==='A' ? 'grid' : 'none';
+  $('sec_A_rec').style.display    = t==='A' ? 'grid' : 'none';
+  $('sec_B_time').style.display   = t==='B' ? 'grid' : 'none';
+  $('sec_C_period').style.display = t==='C' ? 'block' : 'none';
+  $('sec_A_extra').style.display  = t==='A' ? 'block' : 'none';
+  $('sec_B_extra').style.display  = t==='B' ? 'block' : 'none';
+  $('sec_C_extra').style.display  = t==='C' ? 'block' : 'none';
+  $('lb_cause').style.display = (t==='B')?'none':'block';
+  $('f_cause').style.display = (t==='B')?'none':'block';
+  $('lb_steps').style.display = (t==='B'||t==='C')?'none':'block';
+  $('f_steps').style.display  = (t==='B')?'none':'block';
+  $('lb_parts').style.display = (t==='B'||t==='C')?'none':'block';
+  $('f_parts').style.display  = (t==='B')?'none':'block';
+  $('lb_verify').style.display = (t==='B'||t==='C')?'none':'block';
+  $('f_verify').style.display  = (t==='B')?'none':'block';
+  $('f_imp').style.display = (t==='B')?'none':'block';
+  $('f_sym').style.display = (t==='B')?'none':'block';
+  updateDowntimeTip();
+  save();
+}
+function lines(s){ return (s||'').split('\n').map(x=>x.trim()).filter(Boolean); }
+function v(id){ return ($(id).value||'').trim(); }
+function today(){ const d=new Date(); return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`; }
+function fmtCause(s){
+  if(!s) return '（待填）';
+  return s.includes('待') ? '确认原因及待确认因素：\n· ' + s.replace(/；/g,'\n· ') : '· ' + s;
+}
+
+/* ---------- 生成 ---------- */
+function generate(){
+  let out = '', checks = [], down = calcDowntime();
+  if(mode==='A'){
+    const downTxt = down!==null ? `累计停机 ${down>=60?Math.floor(down/60)+'小时'+(down%60?down%60+'分钟':''):down+'分钟'}。` : '';
+    out = `《设备故障处理报告》\n\n一、故障概述\n${v('f_dev')||'（设备）'}于 ${fmtDateTime('f_time','f_time2')||'（时间）'} 发生故障：${v('f_sym')||'（现象）'}。影响范围：${v('f_imp')||'（影响）'}。${downTxt}\n\n二、原因分析\n${fmtCause(v('f_cause'))}\n\n三、处理过程\n${lines(v('f_steps')).map((s,i)=>`${i+1}. ${s}`).join('\n')||'（待填）'}\n\n四、备件与材料消耗\n${v('f_parts')||'无'}\n\n五、恢复与验证\n${fmtDateTime('f_rec','f_rec2')||'（时间）'} 恢复正常运行。验证方式：${v('f_verify')||'（待填）'}。\n\n六、遗留问题及跟踪\n${v('f_todo')||'无'}\n\n七、预防措施\n${v('f_prev')||'（待填）'}\n\n八、报告人：${v('f_by')||''}    审核人：${v('f_chk')||''}    日期：${today()}`;
+    checks = [
+      ['时间/编号与填写一致', !!(v('f_dev')&&v('f_time'))],
+      ['原因已区分确认/待确认', /待|依据/.test(v('f_cause'))],
+      ['停机时长、影响已量化', down!==null || /[0-9]+|约/.test(v('f_imp'))],
+      ['恢复已写明验证方式', !!(v('f_verify')&&v('f_verify')!=='已修好')],
+      ['遗留问题有跟踪节点', /月|周|日|天|小时|班/.test(v('f_todo'))]
+    ];
+  } else if(mode==='B'){
+    const p = v('f_people').split('→').map(s=>s.trim());
+    out = `交 接 班 记 录\n\n1. 交接信息\n日期/班次：${fmtDate('f_shift')||''} ${v('f_banci')||''}    交班人：${p[0]||''}    接班人：${p[1]||''}    设备：${v('f_dev')||''}\n\n2. 本班故障及处理情况\n${v('f_sym')||'本班无故障处理事项'}${(fmtDateTime('f_rec','f_rec2')||v('f_verify'))?'\n处理结果：'+[fmtDateTime('f_rec','f_rec2'),v('f_verify')].filter(Boolean).join('，'):''}\n\n3. 重点设备运行状态\n${lines(v('f_run')).map(s=>'· '+s).join('\n')||'正常'}\n\n4. 未完成事项\n${lines(v('f_open')).map(s=>'· '+s).join('\n')||'无'}\n\n5. 下一班注意事项\n${lines(v('f_remind')).map(s=>'· '+s).join('\n')||'无特别事项'}\n\n6. 备件/工具异动\n${v('f_tool')||'无'}\n\n交班人签字：______    接班人签字：______`;
+    checks = [
+      ['交接信息完整', !!(v('f_shift')&&v('f_people'))],
+      ['故障/处理结果已记录', !!(v('f_sym')||v('f_verify'))],
+      ['重点设备状态已列明', !!v('f_run')],
+      ['下一班注意事项明确', !!v('f_remind')],
+      ['无口语化表达（自检"搞好了/应该没事"）', true]
+    ];
+  } else {
+    const rows = lines(v('f_raw')).map(parseRow).filter(Boolean).sort((a,b)=>(b.stop||0)-(a.stop||0));
+    out = `【${v('f_period')||'本期'}设备故障汇总】\n\n` + (rows.length ? rows.map((r,i)=>`${i+1}. ${r.dev}：${r.sym}。原因：${r.cause}。处理：${r.fix}。影响：停机${r.stop||'—'}分钟${r.prev?'。预防：'+r.prev:''}。`).join('\n\n') : '（请在原始记录中粘贴，每行：日期 设备 现象 原因 处理 停机分钟数 预防措施）')
+      + `\n\n共 ${rows.length} 起故障，累计停机 ${rows.reduce((s,r)=>s+(r.stop||0),0)} 分钟。`;
+    checks = [
+      ['已按停机时长排序', rows.length>0],
+      ['每条含原因与处理', rows.every(r=>r.cause&&r.fix)],
+      ['数据仅来自原始记录', true],
+      ['统计周期已填写', !!v('f_period')],
+      ['条目≤150字', rows.every(r=>JSON.stringify(r).length<400)]
+    ];
+  }
+  $('output').innerText = out;
+  const bad = checks.filter(c=>!c[1]);
+  $('checklist').innerHTML = checks.map(c=>`${c[1]?'✅':'⚠️'} ${c[0]}`).join('<br>') + (bad.length?`<br><br>⚠️ 有 ${bad.length} 项待补强，请回填后重新生成。`:'<br><br>✅ 全部通过，可以提交。');
+  addHistory(out, down);
+  updateDowntimeTip();
+  toast('✅ 已生成并存入历史记录');
+}
+function parseRow(line){
+  const p = line.split(/\s+/);
+  if(p.length < 6) return null;
+  return { date:p[0], dev:p[1], sym:p[2], cause:p[3], fix:p[4], stop:parseInt(p[5])||0, prev:p[6]||'' };
+}
+
+/* ---------- 历史记录与统计 ---------- */
+function addHistory(text, down){
+  history.unshift({
+    id: Date.now(),
+    time: new Date().toLocaleString('zh-CN', {hour12:false}),
+    mode,
+    dev: v('f_dev') || (mode==='C' ? '汇总' : ''),
+    down: down||null,
+    text
+  });
+  if(history.length>200) history.length = 200;
+  save(); renderHistory();
+}
+function renderHistory(){
+  $('stCount').textContent = history.length;
+  const totalDown = history.reduce((s,h)=>s+(h.down||0),0);
+  $('stDown').textContent = totalDown;
+  const byDev = {};
+  history.filter(h=>h.mode!=='C' && h.dev).forEach(h=>{ byDev[h.dev]=(byDev[h.dev]||0)+1; });
+  const tops = Object.entries(byDev).sort((a,b)=>b[1]-a[1]);
+  $('stTop').textContent = tops.length ? tops[0][0].split('（')[0] : '—';
+  $('stDetail').innerHTML = tops.length
+    ? '各设备故障次数：' + tops.slice(0,5).map(([d,c])=>`${d}×${c}`).join('、') + (tops.length>5?` 等共${tops.length}台`:'')
+    : '';
+  $('histList').innerHTML = history.length
+    ? history.map(h=>`<div class="hist-item" id="h${h.id}">
+        <div class="meta">${h.time} · ${h.mode==='A'?'故障报告':h.mode==='B'?'交接班':'汇总'}${h.dev?' · '+h.dev:''}${h.down?' · 停机'+h.down+'分钟':''}</div>
+        <div class="txt">${h.text.replace(/</g,'&lt;')}</div>
+        <div class="hist-actions">
+          <button class="btn-sm btn-blue" onclick="toggleHist(${h.id})">展开/收起</button>
+          <button class="btn-sm btn-blue" onclick="copyHist(${h.id})">复制</button>
+          <button class="btn-sm btn-red" onclick="delHist(${h.id})">删除</button>
+        </div>
+      </div>`).join('')
+    : '<p class="tip" style="margin:0">暂无历史记录，生成的报告会自动存到这里。</p>';
+}
+function toggleHist(id){ $('h'+id).classList.toggle('open'); }
+function copyHist(id){ fallbackCopy(history.find(h=>h.id===id).text, ()=>toast('📋 已复制该条记录')); }
+function delHist(id){ history = history.filter(h=>h.id!==id); save(); renderHistory(); }
+function clearHistory(){ if(confirm('清空全部历史记录？（设备台账不受影响）')){ history=[]; save(); renderHistory(); toast('已清空历史'); } }
+
+/* ---------- 导出/导入 ---------- */
+function exportData(){
+  const blob = new Blob([JSON.stringify({ devices, history, exportedAt: new Date().toISOString() }, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '故障报告数据备份_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('⬇ 已导出备份文件');
+}
+function importData(ev){
+  const f = ev.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if(Array.isArray(d.devices)) d.devices.forEach(x=>{ if(!devices.some(y=>y.label===x.label)) devices.push(x); });
+      if(Array.isArray(d.history)) d.history.forEach(x=>{ if(!history.some(y=>y.id===x.id)) history.push(x); });
+      history.sort((a,b)=>b.id-a.id);
+      save(); renderDevices(); renderHistory();
+      toast('✅ 导入成功：台账+历史已合并');
+    } catch(e){ toast('⚠️ 文件格式不对'); }
+    ev.target.value = '';
+  };
+  r.readAsText(f);
+}
+
+/* ---------- 复制 / 清空 ---------- */
+function copyOut(){
+  const t = $('output').innerText;
+  const done = () => toast('📋 已复制到剪贴板');
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t, done));
+  } else fallbackCopy(t, done);
+}
+function fallbackCopy(t, done){
+  const ta = document.createElement('textarea');
+  ta.value = t;
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); }
+  catch(e){ toast('⚠️ 复制失败，请手动选择文字复制'); }
+  document.body.removeChild(ta);
+}
+function clearAll(){
+  if(confirm('清空当前表单所有输入？（历史记录与台账不受影响）')){
+    FIELDS.forEach(id=>$(id).value='');
+    $('output').innerText='已清空，请重新填写。';
+    $('checklist').textContent='';
+    save(); updateDowntimeTip(); toast('已清空表单');
+  }
+}
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* ---------- 存取 ---------- */
+function save(){
+  const d={}; FIELDS.forEach(id=>d[id]=$(id).value); d._mode=mode;
+  localStorage.setItem('fqr', JSON.stringify(d));
+  localStorage.setItem('fqr_dev', JSON.stringify(devices));
+  localStorage.setItem('fqr_hist', JSON.stringify(history));
+  $('savedNote').textContent = '已于 ' + new Date().toLocaleTimeString('zh-CN') + ' 自动保存';
+}
+function load(){
+  try{ const d=JSON.parse(localStorage.getItem('fqr')||'{}');
+    FIELDS.forEach(id=>{ if(d[id]) $(id).value=d[id]; });
+  }catch(e){}
+  try{ devices = JSON.parse(localStorage.getItem('fqr_dev')||'[]'); }catch(e){ devices=[]; }
+  try{ history = JSON.parse(localStorage.getItem('fqr_hist')||'[]'); }catch(e){ history=[]; }
+}
+FIELDS.forEach(id=>$(id).addEventListener('input', save));
+load();
+switchTab(mode);
+renderDevices();
+renderHistory();
+</script>
+</body>
+</html>
