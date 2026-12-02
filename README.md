@@ -1,2 +1,3 @@
 # dsh
-dsh数据
+
+DSH workspace data (E:\dsh) mapped to GitHub.
